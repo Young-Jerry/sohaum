@@ -1,10 +1,15 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
+import { HashRouter, useLocation } from 'react-router-dom'
 import { App } from './App'
 import { ArchiveProvider, AuthProvider } from './contexts'
 import { supabase } from './lib'
 import './styles.css'
+function ArchiveBoundary() {
+  const { pathname } = useLocation()
+  const privateWorkspace = /^\/(library|notes)(\/|$)/.test(pathname)
+  return <ArchiveProvider enabled={!privateWorkspace}><App/></ArchiveProvider>
+}
 async function start() {
   const params = new URLSearchParams(window.location.search)
   const setup = params.has('recover')
@@ -16,7 +21,7 @@ async function start() {
     window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + (data.session ? '#/admin/setup' : '#/admin'))
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
-    <React.StrictMode><HashRouter><AuthProvider><ArchiveProvider><App /></ArchiveProvider></AuthProvider></HashRouter></React.StrictMode>
+    <React.StrictMode><HashRouter><AuthProvider><ArchiveBoundary/></AuthProvider></HashRouter></React.StrictMode>
   )
 }
 void start()

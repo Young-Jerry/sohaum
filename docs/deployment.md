@@ -6,6 +6,10 @@ Create a project in Supabase. In **Project Settings → API**, copy the project 
 
 For a fresh project, apply `supabase/migrations/202612270001_archive.sql` once using the SQL editor, or link the Supabase CLI and run `supabase db push`. The migration creates tables, RLS policies, the two buckets and the private draft. Review existing policies before applying it to an existing project. Do not rerun it on a database where it has already been applied.
 
+Then run [202612270002_personal_library.sql](../supabase/migrations/202612270002_personal_library.sql) once in the SQL editor. This additive migration creates the private library tables, owner-scoped RLS policies, progress functions and the private `personal-library` bucket. It requires the archive migration first. For a database with the archive migration already applied, run only the new migration. When using the CLI, ensure the migration history matches the database before running `supabase db push`.
+
+In **Storage → Settings**, check the project-wide file upload limit and your plan's storage and transfer quotas. Set an appropriate limit for your largest PDFs. The library has no application-level file size cap, and uploads use resumable TUS chunks. Supabase's project and plan limits still apply. Keep `personal-library` private and its MIME type restricted to PDF. The existing archive buckets and policies remain unchanged.
+
 The original migration also includes legacy membership functions restricted to the service role. The current app does not call them. No Edge Function is required for deployment, and existing tables and policies can remain in place.
 
 ## 2. Provision the single administrator
@@ -69,5 +73,9 @@ Check [GitHub's current domain instructions](https://docs.github.com/en/pages/co
 - Upload a private PDF and a public image. Confirm private files are inaccessible without administrator access and the public image is available.
 - Check that a signed-out client cannot read drafts or private files, write content, or change profile membership.
 - Confirm public sign-ups are disabled in Supabase Auth and password recovery returns to the app.
+- Sign in, add a PDF in Library, refresh, and open it from another signed-in device. Check page navigation, zoom, search, text mode on a selectable PDF, bookmarks and notes. Navigate to a page, close the reader and confirm it resumes there.
+- Test multiple uploads, duplicate detection and a network interruption. Retry the interrupted upload with the same file in the same browser. The TUS client reuses its saved upload location when available.
+- In a signed-out browser and with an authenticated account without a profile, verify that library tables and private Storage objects cannot be read or written and that signed URLs cannot be generated. Verify that another administrator cannot read an owner's library.
+- Check narrow screens and the GitHub Pages project URL. PDF.js worker, font, character map and decoder resources are included in the static build.
 
-The included automated tests cover model behavior and database policies using a local PostgreSQL test environment. Live checks require your Supabase project and email delivery. Back up the database and storage separately. Deleting a file from the dashboard is permanent. Remove content references first. If storage cleanup fails after metadata deletion, remove the reported orphan in Supabase Storage.
+The included automated tests cover model behavior and database policies using a local PostgreSQL test environment. Live checks require your Supabase project and email delivery. Back up the database and storage separately. Deleting a library document permanently removes its progress, bookmarks and linked notes. If storage cleanup fails after metadata deletion, remove the reported orphan in Supabase Storage. The separate archive file manager retains its existing reference checks.

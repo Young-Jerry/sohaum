@@ -1,33 +1,37 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { ArrowDownRight, ArrowRight, BookMarked, BookOpen, Brain, ChartNoAxesCombined, Compass, FileText, FlaskConical, Landmark, Menu, Sigma, X, LockKeyhole, Milestone, Search, type LucideIcon } from 'lucide-react'
-import { useArchive } from './contexts'
-import { categories, filterRows, formatDate, interests, safeUrl, sections, type Book, type Essay, type Event, type Media, type Research } from './model'
+import { ArrowRight, BookMarked, BookOpen, Compass, FileText, Menu, X, LockKeyhole, Milestone, Search, type LucideIcon } from 'lucide-react'
+import { useArchive, useAuth } from './contexts'
+import { categories, filterRows, formatDate, safeUrl, sections, type Book, type Essay, type Event, type Media, type Research } from './model'
 import { fileUrl, publicFileUrl } from './lib'
 import { Admin } from './Admin'
+import { WorkItems } from './WorkItems'
 
-const nav = [['Home','/'],['About','/about'],['Research','/research'],['Reading','/reading'],['Essays','/essays'],['Timeline','/timeline']] as const
-const fieldIcons: LucideIcon[] = [Landmark, ChartNoAxesCombined, Compass, Sigma, Brain, FlaskConical]
+const nav = [['Home','/'],['Library','/library'],['Notes','/notes'],['Research','/research'],['Writing','/writing']] as const
+const Library = lazy(() => import('./library/Library').then(m => ({ default: m.LibraryPage })))
+const Reader = lazy(() => import('./library/Reader').then(m => ({ default: m.ReaderPage })))
+const Notes = lazy(() => import('./library/Notes').then(m => ({ default: m.NotesPage })))
 export function Brand() {
-  return <Link className="brand" to="/" aria-label="SOHAUM home"><span className="brand-mark"><svg viewBox="0 0 48 52" aria-hidden="true"><path d="M24 2 45 14v24L24 50 3 38V14Z M24 7 40 16v20L24 45 8 36V16Z" fill="none" stroke="currentColor" strokeWidth="1.2"/><text x="24" y="35" textAnchor="middle" fill="currentColor" fontFamily="Georgia,serif" fontSize="29">S</text></svg></span><span className="brand-name">SOHAUM<small>INTELLECTUAL ARCHIVE</small></span></Link>
+  return <Link className="brand" to="/" aria-label="SOHAUM home">SOHAUM</Link>
 }
 function Header() {
   const [open, setOpen] = useState(false)
+  const { admin } = useAuth()
   const location = useLocation()
   useEffect(() => setOpen(false), [location.pathname])
   return <header className="site-header"><div className="header-inner"><Brand/>
     <button className="menu-toggle icon-button" onClick={() => setOpen(!open)} aria-label={open ? 'Close navigation' : 'Open navigation'} aria-expanded={open}>{open ? <X size={21}/> : <Menu size={21}/>}</button>
     <nav className={open ? 'main-nav open' : 'main-nav'} aria-label="Main navigation">{nav.map(([label,path]) => <NavLink key={path} to={path} end={path === '/'}>{label}</NavLink>)}
-      <Link className="admin-link" to="/admin"><LockKeyhole size={15}/> <span>Admin</span></Link></nav>
+      <Link className="admin-link" to="/admin"><LockKeyhole size={15}/> <span>{admin ? 'Manage' : 'Sign in'}</span></Link></nav>
   </div></header>
 }
 function Footer() {
   const { data } = useArchive()
-  return <footer className="site-footer"><div className="footer-inner"><div><Brand/><p>Research, writing and intellectual pursuits.</p></div>
-    <div className="footer-links"><span className="eyebrow">Explore</span><div>{nav.slice(1).map(([l,p]) => <Link key={p} to={p}>{l}</Link>)}</div></div>
+  return <footer className="site-footer"><div className="footer-inner"><div><Brand/></div>
+    <div className="footer-links"><span className="eyebrow">Archive</span><div>{[['About','/about'],['Reading archive','/reading'],['Timeline','/timeline']].map(([l,p]) => <Link key={p} to={p}>{l}</Link>)}</div></div>
     <div className="footer-links"><span className="eyebrow">Connect</span><div><Link to="/contact">Contact</Link>{data.settings.contact_email && <a href={'mailto:' + data.settings.contact_email}>Email</a>}
       {data.socials.map(s => safeUrl(s.url) && <a key={s.id} href={safeUrl(s.url)} target="_blank" rel="noreferrer">{s.label}</a>)}
-      {!data.settings.contact_email && !data.socials.length && <span className="muted">Links to be added</span>}</div></div></div>
+      </div></div></div>
     <div className="footer-bottom"><span>© {new Date().getFullYear()} SOHAUM</span><span>Personal research archive</span></div>
   </footer>
 }
@@ -41,35 +45,12 @@ function EntryLink({ title, subtitle, category, date, to }: { title: string; sub
   return <Link className="entry-link" to={to}><div className="entry-meta"><span>{category}</span>{date && <span>{formatDate(date)}</span>}</div><h3>{title}</h3>{subtitle && <p>{subtitle}</p>}<ArrowRight className="entry-arrow" size={17}/></Link>
 }
 function Home() {
-  const { data, loading } = useArchive()
-  const featured = data.research.filter(r => r.featured)
+  const { data } = useArchive()
   return <main className="page-wrap home">
-    <section className="hero"><div className="hero-copy"><div className="eyebrow hero-eyebrow"><span className="tiny-square"/> PERSONAL RESEARCH ARCHIVE</div>
-      <h1>An evolving collection of research, ideas and <em>intellectual pursuits.</em></h1>
-      <p>{data.settings.introduction}</p>
-      <div className="hero-actions"><Link className="primary-button" to="/research">Explore research <ArrowRight size={17}/></Link><Link className="secondary-link" to="/about">About the archive <ArrowDownRight size={16}/></Link></div>
-    </div>
-    <figure className="hero-figure"><div className="figure-top"><span>PLATE 01</span><span>ARCHIVE STUDIES</span></div>
-      <img src={import.meta.env.BASE_URL + 'armillary.svg'} alt="Engraved illustration of an armillary sphere with intersecting orbital rings"/>
-      <figcaption><span>Fig. 01</span><span>Armillary sphere</span><span className="figure-cross">✧</span></figcaption>
-    </figure></section>
-    <section className="fields-section"><SectionHead number="01" title="Fields of inquiry"/>
-      <div className="fields-grid">{interests.map((field, i) => { const Icon = fieldIcons[i]; return <Link to={'/research?category=' + encodeURIComponent(i === 5 ? 'Research' : categories[i])} className="field-item" key={field}><Icon size={23} strokeWidth={1.35}/><span>{field}</span><small>0{i+1}</small></Link> })}</div>
+    <h1>SOHAUM</h1><p className="home-intro">{data.settings.introduction}</p>
+    <section className="home-shortcuts" aria-label="Workspace shortcuts">
+      {nav.slice(1).map(([label, path]) => <Link key={path} to={path}><span>{label}</span><ArrowRight size={18}/></Link>)}
     </section>
-    <div className="home-columns">
-      <section><SectionHead number="02" title="Featured research" link="/research" label="Research library"/>
-        {featured.length ? featured.slice(0,3).map(r => <EntryLink key={r.id} title={r.title} subtitle={r.subtitle} category={r.category} date={r.publication_date} to={'/research/' + r.id}/>) : <Empty icon={FileText} title={loading ? 'Loading archive' : 'Research archive'}>Featured papers will appear here when published.</Empty>}
-      </section>
-      <section><SectionHead number="03" title="Recent writing" link="/essays" label="All essays"/>
-        {data.essays.length ? data.essays.slice(0,3).map(r => <EntryLink key={r.id} title={r.title} subtitle={r.subtitle} category={r.category} date={r.publication_date} to={'/essays/' + r.id}/>) : <Empty icon={BookOpen} title="Essays & writing">Published essays will appear here.</Empty>}
-      </section>
-      <section><SectionHead number="04" title="Reading highlights" link="/reading" label="Reading archive"/>
-        {data.books.length ? data.books.slice(0,3).map(r => <div className="simple-entry" key={r.id}><span className="entry-meta">{r.category}</span><h3>{r.title}</h3><p>{r.author}</p></div>) : <Empty icon={BookMarked} title="Reading archive">Books and reading notes will appear here.</Empty>}
-      </section>
-      <section><SectionHead number="05" title="Selected milestones" link="/timeline" label="Timeline"/>
-        {data.events.length ? data.events.slice(0,3).map(r => <div className="simple-entry" key={r.id}><span className="entry-meta">{formatDate(r.date)}</span><h3>{r.title}</h3><p>{r.description}</p></div>) : <Empty icon={Milestone} title="Personal timeline">Selected events will appear here as the archive grows.</Empty>}
-      </section>
-    </div>
   </main>
 }
 function PageTitle({ index, title, description }: { index: string; title: string; description: string }) {
@@ -93,11 +74,12 @@ function useFilters() {
   return { query, setQuery, category, setCategory }
 }
 function ResearchPage() {
-  const { data, loading } = useArchive(); const f = useFilters()
+  const { data, loading } = useArchive(); const { admin } = useAuth(); const f = useFilters()
   const rows = filterRows(data.research, f.query, f.category)
-  return <main className="page-wrap inner-page"><PageTitle index="RESEARCH" title="Research library" description="A searchable collection of published research and references."/><Filters {...f}/>
+  return <main className="page-wrap inner-page"><PageTitle index="RESEARCH" title="Research" description="Published research and references."/>{admin && <Link className="text-link" to="/admin/research_papers">Manage research <ArrowRight size={15}/></Link>}<Filters {...f}/>
     <div className="listing">{rows.map(r => <EntryLink key={r.id} title={r.title} subtitle={r.subtitle || r.abstract} category={r.category} date={r.publication_date} to={'/research/' + r.id}/>)}</div>
     {!rows.length && <Empty icon={FileText} title={loading ? 'Loading research' : 'No research to display'}>Published public research will appear here. Try changing your filters.</Empty>}
+    {admin && <WorkItems table="research_papers"/>}
   </main>
 }
 function MediaImage({ id }: { id: string | null }) {
@@ -115,11 +97,12 @@ function ReadingPage() {
   </main>
 }
 function EssaysPage() {
-  const { data, loading } = useArchive(); const f = useFilters()
+  const { data, loading } = useArchive(); const { admin } = useAuth(); const f = useFilters()
   const rows = filterRows(data.essays, f.query, f.category)
-  return <main className="page-wrap inner-page"><PageTitle index="ESSAYS" title="Essays & writing" description="An editorial collection of published writing."/><Filters {...f}/>
+  return <main className="page-wrap inner-page"><PageTitle index="WRITING" title="Writing" description="Published essays and writing."/>{admin && <Link className="text-link" to="/admin/essays">Manage writing <ArrowRight size={15}/></Link>}<Filters {...f}/>
     <div className="listing">{rows.map(r => <EntryLink key={r.id} title={r.title} subtitle={r.subtitle} category={r.category} date={r.publication_date} to={'/essays/' + r.id}/>)}</div>
     {!rows.length && <Empty icon={BookOpen} title={loading ? 'Loading essays' : 'No essays to display'}>Published public essays will appear here.</Empty>}
+    {admin && <WorkItems table="essays"/>}
   </main>
 }
 function TimelinePage() {
@@ -170,8 +153,12 @@ export function App() {
   const { pathname } = useLocation()
   const { error, refresh } = useArchive()
   if (pathname.startsWith('/admin')) return <><TitleUpdater/><Admin/></>
+  if (/^\/library\/[^/]+\/?$/.test(pathname)) return <><TitleUpdater/><Suspense fallback={<main className="page-wrap">Opening reader…</main>}>
+    <Routes><Route path="/library/:id" element={<Reader/>}/></Routes>
+  </Suspense></>
   return <><TitleUpdater/><Header/>{error && <div className="error-banner" role="alert">Archive could not be loaded. <button onClick={() => void refresh()}>Retry</button></div>}
-    <Routes><Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/research" element={<ResearchPage/>}/><Route path="/research/:id" element={<Detail kind="research"/>}/>
+    <Suspense fallback={<main className="page-wrap">Loading…</main>}><Routes><Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/research" element={<ResearchPage/>}/><Route path="/research/:id" element={<Detail kind="research"/>}/>
+      <Route path="/library" element={<Library/>}/><Route path="/notes" element={<Notes/>}/><Route path="/writing" element={<EssaysPage/>}/>
       <Route path="/reading" element={<ReadingPage/>}/><Route path="/essays" element={<EssaysPage/>}/><Route path="/essays/:id" element={<Detail kind="essays"/>}/><Route path="/timeline" element={<TimelinePage/>}/><Route path="/contact" element={<ContactPage/>}/>
-      <Route path="*" element={<main className="page-wrap inner-page"><h1>Page not found</h1><Link to="/">Return home</Link></main>}/></Routes><Footer/></>
+      <Route path="*" element={<main className="page-wrap inner-page"><h1>Page not found</h1><Link to="/">Return home</Link></main>}/></Routes></Suspense><Footer/></>
 }

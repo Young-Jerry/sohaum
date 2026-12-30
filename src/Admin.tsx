@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, CheckCircle2, LayoutDashboard, LogOut, Pencil, Plus, Shield, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CheckCircle2, LogOut, Pencil, Plus, Shield, Trash2, X } from 'lucide-react'
 import { useArchive, useAuth } from './contexts'
 import { check, client, configured, deleteRow, loadArchive, message, saveRow, type Archive } from './lib'
 import { safeUrl, type Media, type Table } from './model'
@@ -16,12 +16,13 @@ type Notify = (s: string, error?: boolean) => void
 function Login() {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false); const [notice, setNotice] = useState(''); const [error, setError] = useState('')
-  const { verify } = useAuth(); const navigate = useNavigate()
+  const { verify } = useAuth(); const navigate = useNavigate(); const location = useLocation()
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(''); setNotice('')
     try {
       check(await client().auth.signInWithPassword({ email, password }))
-      await verify(); navigate('/admin/overview')
+      const next = new URLSearchParams(location.search).get('next')
+      await verify(); navigate(next === 'library' || next === 'notes' ? '/' + next : '/admin/overview')
     } catch (e) { setError(message(e)) } finally { setBusy(false) }
   }
   async function recover() {
@@ -81,7 +82,7 @@ function AdminWorkspace({ page, logout }: { page: string; logout: () => Promise<
   const table = page in editors ? page as Table : null
   let content: ReactNode
   if (!data) content = <p>{error ? 'Unable to load dashboard.' : 'Loading dashboard…'}</p>
-  else if (page === 'overview') content = <Overview data={data}/>
+  else if (page === 'overview') content = <Overview/>
   else if (table) content = <Manager key={table} table={table} data={data} reload={reload} notify={notify}/>
   else if (page === 'about' || page === 'settings') content = <SettingsEditor key={page} about={page === 'about'} data={data} reload={reload} notify={notify}/>
   else if (page === 'files') content = <Files data={data} reload={reload} notify={notify}/>
@@ -95,17 +96,20 @@ function AdminWorkspace({ page, logout }: { page: string; logout: () => Promise<
     {content}
   </main></div>
 }
-function Overview({ data }: { data: Archive }) {
-  const stats = [['Research',data.research.length,'research_papers'],['Books',data.books.length,'books'],['Essays',data.essays.length,'essays'],['Timeline events',data.events.length,'timeline_events'],['Files',data.media.length,'files']]
-  return <><div className="admin-heading"><span className="eyebrow"><LayoutDashboard size={15}/> ADMINISTRATION</span><h1>Dashboard overview</h1><p>Current records in your archive.</p></div>
-    <div className="stats-grid">{stats.map(([label,count,path]) => <Link className="stat" key={path} to={'/admin/' + path}><span>{label}</span><strong>{count}</strong><ArrowRight size={16}/></Link>)}</div>
+function Overview() {
+  return <><div className="admin-heading"><h1>Administration</h1></div>
+    <div className="quick-links"><Link to="/library">Private library <ArrowRight size={15}/></Link><Link to="/notes">Notes <ArrowRight size={15}/></Link></div>
     <section className="admin-section"><h2>Content management</h2><div className="quick-links">{menu.slice(1).map(([id,label]) => <Link key={id} to={'/admin/' + id}>{label}<ArrowRight size={15}/></Link>)}</div></section></>
 }
 type RecordRow = Record<string, unknown> & { id: string }
 function Manager({ table, data, reload, notify }: { table: Table; data: Archive; reload: () => Promise<void>; notify: Notify }) {
   const config = editors[table]
   const rows = ({ research_papers: data.research, books: data.books, essays: data.essays, timeline_events: data.events, social_links: data.socials }[table]) as unknown as RecordRow[]
-  const [editing, setEditing] = useState<RecordRow | 'new' | null>(null)
+  const location = useLocation()
+  const [editing, setEditing] = useState<RecordRow | 'new' | null>(() => {
+    const params = new URLSearchParams(location.search)
+    return params.has('new') ? 'new' : rows.find(r => r.id === params.get('edit')) || null
+  })
   const [query, setQuery] = useState(''); const [filter, setFilter] = useState('')
   const [busy, setBusy] = useState(false)
   const filtered = rows.filter(r => String(r.title || r.label).toLowerCase().includes(query.toLowerCase()) && (!filter || r.visibility === filter))

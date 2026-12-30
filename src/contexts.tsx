@@ -1,18 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { check, client, emptyArchive, loadArchive, message, supabase, type Archive } from './lib'
 type ArchiveContextType = { data: Archive; loading: boolean; error: string; refresh: () => Promise<void> }
 const ArchiveContext = createContext<ArchiveContextType>(null!)
 export const useArchive = () => useContext(ArchiveContext)
-export function ArchiveProvider({ children }: { children: ReactNode }) {
+export function ArchiveProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [data, setData] = useState(emptyArchive)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const request = useRef(0)
   const refresh = useCallback(async () => {
+    const id = ++request.current
     setLoading(true); setError('')
-    try { setData(await loadArchive()) } catch (e) { setError(message(e)) } finally { setLoading(false) }
+    try { const data = await loadArchive(); if (id === request.current) setData(data) }
+    catch (e) { if (id === request.current) setError(message(e)) }
+    finally { if (id === request.current) setLoading(false) }
   }, [])
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    if (enabled) void refresh(); else { setLoading(false); setError('') }
+    return () => { request.current++ }
+  }, [enabled, refresh])
   return <ArchiveContext.Provider value={{ data, loading, error, refresh }}>{children}</ArchiveContext.Provider>
 }
 type AuthContextType = { session: Session | null; admin: boolean; loading: boolean; verify: () => Promise<void> }

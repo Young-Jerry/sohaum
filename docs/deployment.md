@@ -53,6 +53,8 @@ Create a GitHub repository and push this project, including `package-lock.json`.
 
 The workflow defaults to `/REPOSITORY_NAME/` for a project site. For a user site or custom domain, set `PAGES_BASE` to `/`. Push to `main` or run the workflow manually. Vite embeds these public settings at build time, so redeploy after changing them. The built site is static and calls Supabase directly.
 
+If the site is blank and the served HTML references `/src/main.tsx`, check the Pages source first. Publishing from a branch serves the uncompiled source. Select **GitHub Actions** in Settings → Pages, then run **Deploy SOHAUM to GitHub Pages** from the Actions tab. Confirm both the build and deploy jobs succeed and open the deployment URL shown by the deploy job. The workflow now checks the built entry and renders the homepage in headless Chrome before publishing.
+
 ## 5. Connect sohaum.com.np
 
 Verify domain ownership in GitHub first. Add `sohaum.com.np` under **Settings → Pages → Custom domain**, then configure DNS at your registrar. For an apex domain, GitHub documents these A records

@@ -15,10 +15,16 @@ async function start() {
   const setup = params.has('recover')
   if (setup && supabase) {
     // Let Auth consume the recovery tokens before HashRouter handles the fragment.
-    const { data } = await supabase.auth.getSession()
+    let hasSession = false
+    try {
+      const { data } = await supabase.auth.getSession()
+      hasSession = Boolean(data.session)
+    } catch {
+      // Recovery errors should still leave the sign-in page accessible.
+    }
     params.delete('recover')
     const query = params.toString()
-    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + (data.session ? '#/admin/setup' : '#/admin'))
+    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + (hasSession ? '#/admin/setup' : '#/admin'))
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode><HashRouter><AuthProvider><ArchiveBoundary/></AuthProvider></HashRouter></React.StrictMode>

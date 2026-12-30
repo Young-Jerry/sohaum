@@ -8,5 +8,20 @@
   <link rel="icon" type="image/svg+xml" href="%BASE_URL%mark.svg" />
   <title>SOHAUM — Personal workspace</title>
 </head>
-<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+<body>
+  <div id="root">
+    <main style="max-width: 1180px; margin: 0 auto; padding: 10vh 40px; font-family: Georgia, serif; color: #292b26">
+      <h1 style="font-size: clamp(53px, 8.5vw, 116px); margin: 0">SOHAUM</h1>
+      <p id="startup-status">Loading the personal workspace…</p>
+      <noscript>JavaScript is required to use the workspace.</noscript>
+    </main>
+  </div>
+  <script>
+    window.addEventListener('error', function () {
+      var status = document.getElementById('startup-status');
+      if (status) status.textContent = 'The workspace could not load. Please refresh the page.';
+    }, true);
+  </script>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
 </html>

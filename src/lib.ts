@@ -2,10 +2,20 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { emptySettings, type Book, type Essay, type Event, type Media, type Research, type Settings, type Social, type Table } from './model'
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
-export const configured = Boolean(url && key)
-export const supabase: SupabaseClient | null = configured ? createClient(url!, key!, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-}) : null
+function initializeSupabase(): SupabaseClient | null {
+  if (!url?.trim() || !key?.trim()) return null
+  try {
+    return createClient(url.trim(), key.trim(), {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    })
+  } catch {
+    // A bad build-time setting must not prevent the public shell from rendering.
+    console.error('Supabase configuration is invalid. Check the deployment settings.')
+    return null
+  }
+}
+export const supabase = initializeSupabase()
+export const configured = Boolean(supabase)
 export function client(): SupabaseClient {
   if (!supabase) throw new Error('Supabase is not configured. See the deployment guide.')
   return supabase

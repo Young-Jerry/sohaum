@@ -24,7 +24,11 @@ jobs:
       - name: Test
         run: npm test
       - name: Build
-        run: npm run build
+        run: |
+          node scripts/check-pages.mjs --config
+          npm run build
+          node scripts/check-pages.mjs
+          CHROME_PATH="$(command -v google-chrome)" node tests/support/smoke-pages.mjs
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
